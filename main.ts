@@ -1,22 +1,26 @@
-// Works in both CommonJS and ESM (.ts module type follows package.json);
-// getBuiltinModule exists since Node 22.3, require is the fallback.
-const fs = process.getBuiltinModule ? process.getBuiltinModule('fs') : require('fs');
-const s = fs.readFileSync(process.argv[2] || 0, 'utf8');
-if (s.length) {
-  const lines = s.split('\n');
-  if (s.endsWith('\n')) lines.pop();
-  const close = { ')': '(', ']': '[', '}': '{' };
-  const out = new Array(lines.length);
-  for (let i = 0; i < lines.length; i++) {
-    const stack = [];
-    let ok = true;
-    for (const c of lines[i]) {
-      if (c === '(' || c === '[' || c === '{') stack.push(c);
-      else if (c === ')' || c === ']' || c === '}') {
-        if (stack.pop() !== close[c]) { ok = false; break; }
-      }
+import { readFileSync } from 'node:fs';
+
+// Per line: are (), [] and {} balanced and properly nested (no crossing
+// like ([)])? Prints true/false per line. Non-bracket characters are
+// ignored; an empty line is balanced. Empty input prints nothing, and a
+// single trailing newline does not create an extra line.
+const OPEN: Record<string, string> = { ')': '(', ']': '[', '}': '{' };
+
+function balanced(line: string): boolean {
+  const stack: string[] = [];
+  for (const ch of line) {
+    if (ch === '(' || ch === '[' || ch === '{') {
+      stack.push(ch);
+    } else if (ch in OPEN) {
+      if (stack.pop() !== OPEN[ch]) return false;
     }
-    out[i] = ok && stack.length === 0 ? 'true' : 'false';
   }
-  process.stdout.write(out.join('\n') + '\n');
+  return stack.length === 0;
+}
+
+const text: string = readFileSync(process.argv[2] ?? 0, 'utf8');
+const lines: string[] = text === '' ? [] : text.replace(/\n$/, '').split('\n');
+
+for (const line of lines) {
+  process.stdout.write(String(balanced(line)) + '\n');
 }
